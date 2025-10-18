@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="ru">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Счётчик шагов 👣</title>
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            height: 100vh;
+            font-family: "Poppins", sans-serif;
+            background: linear-gradient(135deg, #43cea2, #185a9d);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            overflow: hidden;
+        }
+
+        h1 {
+            font-size: 2.3em;
+            text-shadow: 0 2px 8px rgba(0, 0, 0, 0.4);
+            margin-bottom: 25px;
+        }
+
+        #steps {
+            font-size: 4em;
+            font-weight: 700;
+            padding: 25px 70px;
+            border-radius: 40px;
+            background: rgba(255, 255, 255, 0.15);
+            box-shadow: 0 8px 25px rgba(0, 0, 0, 0.3);
+            backdrop-filter: blur(8px);
+            margin-bottom: 20px;
+            transition: all 0.3s ease;
+        }
+
+        #steps.animate {
+            transform: scale(1.1);
+            background: rgba(255, 255, 255, 0.25);
+            box-shadow: 0 0 30px rgba(255, 255, 255, 0.6);
+        }
+
+        button {
+            margin-top: 15px;
+            padding: 15px 40px;
+            font-size: 1.2em;
+            border: none;
+            border-radius: 15px;
+            background: linear-gradient(135deg, #4a90e2, #0078ff);
+            color: white;
+            font-weight: bold;
+            cursor: pointer;
+            box-shadow: 0 6px 15px rgba(0, 0, 0, 0.3);
+            transition: 0.2s;
+        }
+
+        button:hover {
+            transform: scale(1.05);
+            background: linear-gradient(135deg, #5ba3ff, #3390ff);
+        }
+
+        /* Карточки дней недели */
+        #week {
+            display: flex;
+            justify-content: center;
+            align-items: flex-end;
+            gap: 12px;
+            margin-top: 40px;
+            width: 95%;
+            max-width: 420px;
+            flex-wrap: wrap;
+        }
+
+        .day-box {
+            flex: 1;
+            min-width: 70px;
+            background: linear-gradient(135deg, rgba(255, 255, 255, 0.25), rgba(255, 255, 255, 0.1));
+            border-radius: 18px;
+            padding: 12px 10px;
+            text-align: center;
+            transition: 0.3s ease;
+            backdrop-filter: blur(10px);
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.3);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .day-box::before {
+            content: "";
+            position: absolute;
+            top: -50%;
+            left: -50%;
+            width: 200%;
+            height: 200%;
+            background: radial-gradient(circle at top left, rgba(255, 255, 255, 0.25), transparent 70%);
+            transform: rotate(25deg);
+            z-index: 0;
+            opacity: 0;
+            transition: opacity 0.3s ease;
+        }
+
+        .day-box:hover::before {
+            opacity: 1;
+        }
+
+        .day-box:hover {
+            transform: translateY(-6px) scale(1.05);
+            background: linear-gradient(135deg, rgba(255, 255, 255, 0.35), rgba(255, 255, 255, 0.2));
+        }
+
+        .day-name {
+            font-size: 1em;
+            opacity: 0.95;
+            z-index: 2;
+            position: relative;
+        }
+
+        .day-steps {
+            font-size: 1.5em;
+            font-weight: bold;
+            margin-top: 5px;
+            z-index: 2;
+            position: relative;
+        }
+
+        #reset {
+            margin-top: 25px;
+            font-size: 1em;
+            padding: 10px 25px;
+            border-radius: 12px;
+            border: none;
+            background: rgba(255, 255, 255, 0.25);
+            color: white;
+            cursor: pointer;
+            transition: 0.2s;
+        }
+
+        #reset:hover {
+            background: rgba(255, 255, 255, 0.4);
+            transform: scale(1.05);
+        }
+    </style>
+</head>
+
+<body>
+    <h1>Счётчик шагов 👣</h1>
+    <div id="steps">0</div>
+    <button id="toggle">▶️ Начать отслеживание</button>
+
+    <div id="week"></div>
+
+    <button id="reset">🔄 Сбросить всё</button>
+
+    <script>
+        let steps = parseInt(localStorage.getItem("todaySteps")) || 0;
+        const today = new Date().toLocaleDateString("ru-RU");
+        let lastAcc = 0;
+        let tracking = false;
+        let listener = null;
+
+        const stepsDiv = document.getElementById("steps");
+        const toggleBtn = document.getElementById("toggle");
+        const weekDiv = document.getElementById("week");
+        const resetBtn = document.getElementById("reset");
+
+        const dayNames = ["Вс", "Пн", "Вт", "Ср", "Чт", "Пт", "Сб"];
+
+        function loadHistory() {
+            const history = JSON.parse(localStorage.getItem("stepHistory")) || {};
+            weekDiv.innerHTML = "";
+            for (let i = 6; i >= 0; i--) {
+                const date = new Date();
+                date.setDate(date.getDate() - i);
+                const key = date.toLocaleDateString("ru-RU");
+                const box = document.createElement("div");
+                box.className = "day-box";
+                box.innerHTML = `
+          <div class="day-name">${dayNames[date.getDay()]}</div>
+          <div class="day-steps">${history[key] || 0}</div>
+        `;
+                weekDiv.appendChild(box);
+            }
+        }
+
+        function animateStep() {
+            stepsDiv.classList.add("animate");
+            setTimeout(() => stepsDiv.classList.remove("animate"), 250);
+        }
+
+        function saveStep() {
+            const history = JSON.parse(localStorage.getItem("stepHistory")) || {};
+            history[today] = (history[today] || 0) + 1;
+            localStorage.setItem("stepHistory", JSON.stringify(history));
+            localStorage.setItem("todaySteps", steps);
+            loadHistory();
+        }
+
+        function startTracking() {
+            if (tracking) return;
+            tracking = true;
+            toggleBtn.innerText = "⏸️ Остановить";
+
+            const start = () => {
+                listener = (e) => {
+                    const acc = Math.sqrt(
+                        e.acceleration.x ** 2 + e.acceleration.y ** 2 + e.acceleration.z ** 2
+                    );
+                    if (Math.abs(acc - lastAcc) > 2.3) {
+                        steps++;
+                        stepsDiv.textContent = steps;
+                        animateStep();
+                        saveStep();
+                    }
+                    lastAcc = acc;
+                };
+                window.addEventListener("devicemotion", listener);
+            };
+
+            if (typeof DeviceMotionEvent.requestPermission === "function") {
+                DeviceMotionEvent.requestPermission().then(state => {
+                    if (state === "granted") start();
+                    else alert("Разреши доступ к датчику движения, чтобы считать шаги!");
+                });
+            } else start();
+        }
+
+        function stopTracking() {
+            if (!tracking) return;
+            tracking = false;
+            toggleBtn.innerText = "▶️ Начать отслеживание";
+            window.removeEventListener("devicemotion", listener);
+        }
+
+        toggleBtn.addEventListener("click", () => {
+            tracking ? stopTracking() : startTracking();
+        });
+
+        resetBtn.addEventListener("click", () => {
+            if (confirm("Сбросить все шаги?")) {
+                localStorage.clear();
+                steps = 0;
+                stepsDiv.textContent = "0";
+                loadHistory();
+            }
+        });
+
+        stepsDiv.textContent = steps;
+        loadHistory();
+    </script>
+</body>
+
+</html>
